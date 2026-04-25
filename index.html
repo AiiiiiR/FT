@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fundamentals Deep Dive — Wheel Strategy Stocks</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #0e0e12;
+  --paper: #f4f1eb;
+  --cream: #ede9e0;
+  --warm: #d9d4c7;
+  --accent: #c1440e;
+  --gold: #b8933a;
+  --blue: #1b4f8a;
+  --green: #1a6b45;
+  --red: #991f1f;
+  --amber: #8a5e0a;
+  --muted: #6b6760;
+  --mono: 'Space Mono', monospace;
+  --serif: 'Fraunces', Georgia, serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  min-height: 100vh;
+}
+
+/* Paper texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='4' height='4' fill='%23f4f1eb'/%3E%3Ccircle cx='1' cy='1' r='0.5' fill='%23e8e3d8' opacity='0.4'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+}
+
+.page { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 28px 60px; }
+
+/* ── Masthead ── */
+.masthead {
+  border-bottom: 3px double var(--ink);
+  padding: 32px 0 20px;
+  margin-bottom: 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.masthead-left {}
+.pub-label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.pub-title {
+  font-family: var(--serif);
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.pub-title em { font-style: italic; color: var(--accent); }
+.masthead-right { text-align: right; }
+.pub-date { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.pub-edition {
+  font-size: 11px;
+  padding: 4px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  letter-spacing: 0.08em;
+}
+
+/* ── Deck / intro ── */
+.deck {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.6;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--warm);
+}
+
+/* ── Stock tabs ── */
+.stock-nav {
+  display: flex;
+  gap: 0;
+  margin-bottom: 0;
+  border-bottom: 2px solid var(--ink);
+}
+.snav-btn {
+  padding: 10px 20px;
+  border: none;
+  border-right: 1px solid var(--warm);
+  background: var(--cream);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  color: var(--muted);
+}
+.snav-btn:last-child { border-right: none; }
+.snav-btn:hover { background: var(--warm); color: var(--ink); }
+.snav-btn.active { background: var(--ink); color: var(--paper); }
+.snav-btn .grade-dot {
+  display: inline-block;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* ── Panel ── */
+.stock-panel { display: none; padding: 28px 0 0; }
+.stock-panel.active { display: block; }
+
+/* ── Panel header ── */
+.panel-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--warm);
+}
+.panel-ticker {
+  font-family: var(--serif);
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.panel-company { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.panel-sector {
+  display: inline-block;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border: 1px solid var(--warm);
+  margin-top: 8px;
+  color: var(--muted);
+}
+.grade-badge {
+  text-align: center;
+  padding: 16px 20px;
+  border: 2px solid var(--ink);
+}
+.grade-letter {
+  font-family: var(--serif);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+}
+.grade-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+
+/* ── Section headers ── */
+.section-head {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border-bottom: 1px solid var(--accent);
+  padding-bottom: 4px;
+  margin: 24px 0 14px;
+}
+
+/* ── KPI grid ── */
+.kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--warm); margin-bottom: 2px; }
+.kpi-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.kpi-grid-4 { grid-template-columns: repeat(4, 1fr); }
+.kpi {
+  background: var(--paper);
+  padding: 14px 16px;
+}
+.kpi-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.kpi-val { font-family: var(--serif); font-size: 20px; font-weight: 500; line-height: 1; margin-bottom: 3px; }
+.kpi-sub { font-size: 10px; color: var(--muted); }
+.kpi-val.up { color: var(--green); }
+.kpi-val.warn { color: var(--amber); }
+.kpi-val.down { color: var(--red); }
+
+/* ── Progress bars ── */
+.bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.bar-label { font-size: 11px; color: var(--muted); width: 180px; flex-shrink: 0; }
+.bar-track { flex: 1; height: 5px; background: var(--warm); }
+.bar-fill { height: 100%; transition: width 0.8s cubic-bezier(.16,1,.3,1); }
+.bar-val { font-size: 11px; font-weight: 700; width: 60px; text-align: right; flex-shrink: 0; }
+
+/* ── Revenue table ── */
+.rev-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rev-table th {
+  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); padding: 6px 10px; text-align: left;
+  border-bottom: 2px solid var(--ink);
+}
+.rev-table td { padding: 10px 10px; border-bottom: 1px solid var(--warm); }
+.rev-table tr:last-child td { border-bottom: none; }
+.rev-table .num { text-align: right; font-weight: 700; }
+.rev-table .tag-up { color: var(--green); font-size: 11px; }
+.rev-table .tag-dn { color: var(--red); font-size: 11px; }
+.rev-table .tag-warn { color: var(--amber); font-size: 11px; }
+.rev-table tr.highlight td { background: var(--cream); font-weight: 700; }
+
+/* ── Analysis blocks ── */
+.analysis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.strength-box, .risk-box {
+  padding: 16px;
+  border: 1px solid;
+}
+.strength-box { border-color: var(--green); }
+.risk-box { border-color: var(--red); }
+.box-title {
+  font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase;
+  margin-bottom: 10px; font-weight: 700;
+}
+.strength-box .box-title { color: var(--green); }
+.risk-box .box-title { color: var(--red); }
+.box-item { display: flex; gap: 8px; margin-bottom: 7px; font-size: 11px; line-height: 1.5; color: var(--ink); }
+.box-dot { flex-shrink: 0; font-size: 14px; line-height: 1; }
+.strength-box .box-dot { color: var(--green); }
+.risk-box .box-dot { color: var(--red); }
+
+/* ── Wheel verdict ── */
+.verdict-strip {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 16px 20px;
+  margin-top: 24px;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.verdict-label { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; flex-shrink: 0; opacity: 0.6; padding-top: 2px; }
+.verdict-text { font-family: var(--serif); font-size: 14px; line-height: 1.6; font-style: italic; }
+
+/* ── Comparison table ── */
+.comp-wrap { overflow-x: auto; margin-top: 8px; }
+.comp-table { width: 100%; border-collapse: collapse; font-size: 11px; min-width: 700px; }
+.comp-table th {
+  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+  padding: 8px 10px; text-align: left; border-bottom: 2px solid var(--ink); background: var(--cream);
+}
+.comp-table td { padding: 9px 10px; border-bottom: 1px solid var(--warm); }
+.comp-table .metric-name { font-weight: 700; color: var(--muted); font-size: 10px; }
+.comp-table .best { font-weight: 700; color: var(--green); }
+.comp-table .worst { color: var(--red); }
+.comp-table tr:nth-child(even) td { background: var(--cream); }
+
+/* ── Alert box ── */
+.alert-box {
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border-left: 4px solid;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.alert-warn { border-color: var(--amber); background: #fdf6e8; color: var(--amber); }
+.alert-ok { border-color: var(--green); background: #edf7f1; color: var(--green); }
+.alert-icon { font-size: 14px; margin-right: 6px; }
+
+/* ── Overview summary cards ── */
+.overview-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 32px; }
+.ov-card {
+  border: 1px solid var(--warm);
+  padding: 16px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  background: var(--paper);
+}
+.ov-card:hover { border-color: var(--ink); box-shadow: 3px 3px 0 var(--warm); }
+.ov-ticker { font-family: var(--serif); font-size: 22px; font-weight: 700; margin-bottom: 2px; }
+.ov-name { font-size: 9px; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 10px; }
+.ov-grade { font-family: var(--serif); font-size: 32px; font-weight: 700; line-height: 1; margin-bottom: 2px; }
+.ov-grade-label { font-size: 9px; color: var(--muted); margin-bottom: 10px; }
+.ov-stat { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+.ov-stat strong { color: var(--ink); }
+.ov-pill {
+  display: inline-block; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 3px 7px; border: 1px solid; margin-top: 8px;
+}
+
+/* ── Footer ── */
+.footer {
+  border-top: 2px solid var(--ink);
+  margin-top: 48px;
+  padding-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+@media (max-width: 768px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .analysis-grid { grid-template-columns: 1fr; }
+  .overview-grid { grid-template-columns: repeat(2, 1fr); }
+  .panel-head { grid-template-columns: 1fr; }
+  .stock-nav { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- Masthead -->
+<div class="masthead">
+  <div class="masthead-left">
+    <div class="pub-label">// Wheel Strategy Research</div>
+    <h1 class="pub-title">Fundamentals<br><em>Deep Dive</em></h1>
+  </div>
+  <div class="masthead-right">
+    <div class="pub-date" id="todayDate"></div>
+    <div class="pub-edition">EARNINGS EDITION</div>
+  </div>
+</div>
+
+<p class="deck">A forensic analysis of the most recent earnings reports for DKNG · MU · SOFI · HOOD · SNOW — the five stocks in the wheel strategy watchlist. Includes revenue trends, margin profiles, forward guidance, and an honest assessment of each business's strength as a wheel assignment candidate.</p>
+
+<!-- Stock nav -->
+<div class="stock-nav">
+  <button class="snav-btn active" onclick="showPanel('overview')">OVERVIEW</button>
+  <button class="snav-btn" onclick="showPanel('dkng')">DKNG <span class="grade-dot" style="background:#1a6b45"></span></button>
+  <button class="snav-btn" onclick="showPanel('mu')">MU <span class="grade-dot" style="background:#1b4f8a"></span></button>
+  <button class="snav-btn" onclick="showPanel('sofi')">SOFI <span class="grade-dot" style="background:#b8933a"></span></button>
+  <button class="snav-btn" onclick="showPanel('hood')">HOOD <span class="grade-dot" style="background:#1a6b45"></span></button>
+  <button class="snav-btn" onclick="showPanel('snow')">SNOW <span class="grade-dot" style="background:#8a5e0a"></span></button>
+</div>
+
+<!-- ============================================================ OVERVIEW -->
+<div class="stock-panel active" id="panel-overview">
+
+  <div class="section-head">Comparative snapshot — most recent earnings</div>
+  <div class="overview-grid">
+
+    <div class="ov-card" onclick="showPanel('dkng')">
+      <div class="ov-ticker" style="color:#1a6b45">DKNG</div>
+      <div class="ov-name">DraftKings · Sports Betting</div>
+      <div class="ov-grade" style="color:#1a6b45">B+</div>
+      <div class="ov-grade-label">Fundamentals grade</div>
+      <div class="ov-stat">Revenue <strong>$6.05B (+27%)</strong></div>
+      <div class="ov-stat">Adj. EBITDA <strong>$620M (tripled)</strong></div>
+      <div class="ov-stat">First GAAP profit <strong>✓ 2025</strong></div>
+      <div class="ov-stat">2026 Rev guide <strong>$6.5–6.9B</strong></div>
+      <span class="ov-pill" style="border-color:#1a6b45;color:#1a6b45">Profitability inflection</span>
+    </div>
+
+    <div class="ov-card" onclick="showPanel('mu')">
+      <div class="ov-ticker" style="color:#1b4f8a">MU</div>
+      <div class="ov-name">Micron · Memory Semis</div>
+      <div class="ov-grade" style="color:#1b4f8a">A+</div>
+      <div class="ov-grade-label">Fundamentals grade</div>
+      <div class="ov-stat">Q2 Rev <strong>$23.86B (+196%)</strong></div>
+      <div class="ov-stat">Gross margin <strong>74.4%</strong></div>
+      <div class="ov-stat">Non-GAAP EPS <strong>$12.20</strong></div>
+      <div class="ov-stat">Q3 guide <strong>$33.5B rev / 81% GM</strong></div>
+      <span class="ov-pill" style="border-color:#1b4f8a;color:#1b4f8a">AI supercycle winner</span>
+    </div>
+
+    <div class="ov-card" onclick="showPanel('sofi')">
+      <div class="ov-ticker" style="color:#b8933a">SOFI</div>
+      <div class="ov-name">SoFi Technologies · Fintech</div>
+      <div class="ov-grade" style="color:#b8933a">B</div>
+      <div class="ov-grade-label">Fundamentals grade</div>
+      <div class="ov-stat">Q4 Rev <strong>$1.03B (+40%)</strong></div>
+      <div class="ov-stat">Adj. EBITDA margin <strong>31%</strong></div>
+      <div class="ov-stat">Members <strong>13.7M (+35%)</strong></div>
+      <div class="ov-stat">2026 Rev guide <strong>$4.66B (+30%)</strong></div>
+      <span class="ov-pill" style="border-color:#b8933a;color:#b8933a">$1B revenue milestone</span>
+    </div>
+
+    <div class="ov-card" onclick="showPanel('hood')">
+      <div class="ov-ticker" style="color:#1a6b45">HOOD</div>
+      <div class="ov-name">Robinhood · Fintech / Brokerage</div>
+      <div class="ov-grade" style="color:#1a6b45">A−</div>
+      <div class="ov-grade-label">Fundamentals grade</div>
+      <div class="ov-stat">FY2025 Rev <strong>$4.5B (+52%)</strong></div>
+      <div class="ov-stat">Adj. EBITDA margin <strong>56%</strong></div>
+      <div class="ov-stat">Diluted EPS <strong>$2.05 (record)</strong></div>
+      <div class="ov-stat">Platform assets <strong>$324B (+68%)</strong></div>
+      <span class="ov-pill" style="border-color:#1a6b45;color:#1a6b45">Best margin profile</span>
+    </div>
+
+    <div class="ov-card" onclick="showPanel('snow')">
+      <div class="ov-ticker" style="color:#8a5e0a">SNOW</div>
+      <div class="ov-name">Snowflake · Cloud Data</div>
+      <div class="ov-grade" style="color:#8a5e0a">B−</div>
+      <div class="ov-grade-label">Fundamentals grade</div>
+      <div class="ov-stat">Q4 Product Rev <strong>$1.23B (+30%)</strong></div>
+      <div class="ov-stat">Net Rev Retention <strong>125%</strong></div>
+      <div class="ov-stat">RPO <strong>$9.77B (+42%)</strong></div>
+      <div class="ov-stat">FY27 guide <strong>$5.66B (+27%)</strong></div>
+      <span class="ov-pill" style="border-color:#8a5e0a;color:#8a5e0a">Still GAAP unprofitable</span>
+    </div>
+
+  </div>
+
+  <div class="section-head">Side-by-side comparison</div>
+  <div class="comp-wrap">
+  <table class="comp-table">
+    <thead>
+      <tr>
+        <th>Metric</th>
+        <th style="color:#1a6b45">DKNG</th>
+        <th style="color:#1b4f8a">MU</th>
+        <th style="color:#b8933a">SOFI</th>
+        <th style="color:#1a6b45">HOOD</th>
+        <th style="color:#8a5e0a">SNOW</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="metric-name">Latest reported revenue</td>
+        <td>$1.99B (Q4)</td>
+        <td class="best">$23.86B (Q2 FY26) ★</td>
+        <td>$1.03B (Q4)</td>
+        <td>$1.28B (Q4)</td>
+        <td>$1.28B (Q4 FY26)</td>
+      </tr>
+      <tr>
+        <td class="metric-name">Revenue growth YoY</td>
+        <td class="best">+43% ★</td>
+        <td class="best">+196% ★★</td>
+        <td>+40%</td>
+        <td>+27%</td>
+        <td>+30%</td>
+      </tr>
+      <tr>
+        <td class="metric-name">Full year revenue</td>
+        <td>$6.05B (+27%)</td>
+        <td class="best">~$37.5B H1 alone ★</td>
+        <td>$3.61B (+35%)</td>
+        <td class="best">$4.5B (+52%) ★</td>
+        <td>$4.68B (+29%)</td>
+      </tr>
+      <tr>
+        <td class="metric-name">Gross / EBITDA margin</td>
+        <td>17% adj. EBITDA</td>
+        <td class="best">74.4% gross ★</td>
+        <td>31% adj. EBITDA</td>
+        <td class="best">56% adj. EBITDA ★</td>
+        <td>75.8% non-GAAP gross</td>
+      </tr>
+      <tr>
+        <td class="metric-name">GAAP profitable?</td>
+        <td>✓ First year 2025</td>
+        <td class="best">✓ $13.79B net income ★</td>
+        <td>✓ $174M net income</td>
+        <td class="best">✓ $1.9B net income ★</td>
+        <td class="worst">✗ GAAP losses persist</td>
+      </tr>
+      <tr>
+        <td class="metric-name">Forward revenue guide</td>
+        <td>$6.5–6.9B (FY26, +11%)</td>
+        <td class="best">$33.5B Q3 alone ★</td>
+        <td>$4.66B (FY26, +30%)</td>
+        <td>+20% deposits (FY26)</td>
+        <td>$5.66B (FY27, +27%)</td>
+      </tr>
+      <tr>
+        <td class="metric-name">Share buybacks / dividend</td>
+        <td>16M shares bought back FY25</td>
+        <td class="best">+30% dividend ★ + $6.9B FCF</td>
+        <td class="worst">None</td>
+        <td>$653M buybacks FY25</td>
+        <td>$150M buybacks Q4</td>
+      </tr>
+      <tr>
+        <td class="metric-name">Key concern</td>
+        <td>MUPs flat, growth slowing</td>
+        <td>Memory cyclicality</td>
+        <td>Muddy Waters short</td>
+        <td>Crypto vol, regulatory</td>
+        <td class="worst">SBC 34% of rev; GAAP loss</td>
+      </tr>
+      <tr>
+        <td class="metric-name">Assignment comfort level</td>
+        <td>High — real business</td>
+        <td class="best">Very high — AI moat ★</td>
+        <td>Moderate</td>
+        <td>High — profitable</td>
+        <td class="worst">Low — no GAAP profit</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<!-- ============================================================ DKNG -->
+<div class="stock-panel" id="panel-dkng">
+  <div class="panel-head">
+    <div>
+      <div class="panel-ticker" style="color:#1a6b45">DKNG</div>
+      <div class="panel-company">DraftKings Inc.</div>
+      <span class="panel-sector">Online Sports Betting &amp; iGaming</span>
+    </div>
+    <div class="grade-badge" style="border-color:#1a6b45">
+      <div class="grade-letter" style="color:#1a6b45">B+</div>
+      <div class="grade-label">Fundamentals</div>
+    </div>
+  </div>
+
+  <div class="alert-box alert-ok"><span class="alert-icon">✓</span>First GAAP-profitable year achieved in 2025. Profitability inflection confirmed after years of losses. Next earnings: May 7, 2026.</div>
+
+  <div class="section-head">Q4 2025 — Most recent quarter (reported Feb 13, 2026)</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Revenue</div><div class="kpi-val up">$1.99B</div><div class="kpi-sub">+43% YoY — record quarter</div></div>
+    <div class="kpi"><div class="kpi-label">Adj. EBITDA</div><div class="kpi-val up">$343M</div><div class="kpi-sub">4× prior year; 17% margin (+1,000 bps)</div></div>
+    <div class="kpi"><div class="kpi-label">GAAP Net Income</div><div class="kpi-val up">$136M</div><div class="kpi-sub">First quarterly GAAP profit ever</div></div>
+    <div class="kpi"><div class="kpi-label">Sportsbook Revenue</div><div class="kpi-val up">$1.4B</div><div class="kpi-sub">+64% YoY; hold % 12%+ (excellent)</div></div>
+    <div class="kpi"><div class="kpi-label">ARPMUP</div><div class="kpi-val up">$139</div><div class="kpi-sub">+43% YoY — monetisation accelerating</div></div>
+    <div class="kpi"><div class="kpi-label">Monthly Unique Payers</div><div class="kpi-val warn">4.8M</div><div class="kpi-sub">Flat YoY — user growth stalled</div></div>
+  </div>
+
+  <div class="section-head">Full year 2025 performance</div>
+  <div class="kpi-grid kpi-grid-4">
+    <div class="kpi"><div class="kpi-label">Annual Revenue</div><div class="kpi-val up">$6.05B</div><div class="kpi-sub">+27% vs $4.77B in 2024</div></div>
+    <div class="kpi"><div class="kpi-label">Adj. EBITDA</div><div class="kpi-val up">$620M</div><div class="kpi-sub">Tripled YoY from $181M</div></div>
+    <div class="kpi"><div class="kpi-label">Adjusted EPS</div><div class="kpi-val up">$0.66</div><div class="kpi-sub">vs $0.24 in 2024</div></div>
+    <div class="kpi"><div class="kpi-label">Handle Volume</div><div class="kpi-val">$54B</div><div class="kpi-sub">Sportsbook handle +11% YoY</div></div>
+  </div>
+
+  <div class="section-head">Revenue trajectory</div>
+  <div class="bar-row"><span class="bar-label">FY2022 Revenue</span><div class="bar-track"><div class="bar-fill" style="width:20%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">$2.2B</span></div>
+  <div class="bar-row"><span class="bar-label">FY2023 Revenue</span><div class="bar-track"><div class="bar-fill" style="width:31%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">$3.4B</span></div>
+  <div class="bar-row"><span class="bar-label">FY2024 Revenue</span><div class="bar-track"><div class="bar-fill" style="width:44%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">$4.77B</span></div>
+  <div class="bar-row"><span class="bar-label">FY2025 Revenue</span><div class="bar-track"><div class="bar-fill" style="width:56%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">$6.05B</span></div>
+  <div class="bar-row"><span class="bar-label">FY2026 Guide (mid)</span><div class="bar-track"><div class="bar-fill" style="width:62%;background:#8bc9a5"></div></div><span class="bar-val" style="color:#8bc9a5">$6.7B</span></div>
+
+  <div class="section-head">FY2026 guidance</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Revenue Guide</div><div class="kpi-val">$6.5–6.9B</div><div class="kpi-sub">~11% growth — sharp deceleration from 27%</div></div>
+    <div class="kpi"><div class="kpi-label">Adj. EBITDA Guide</div><div class="kpi-val">$700–900M</div><div class="kpi-sub">Midpoint $800M — includes Predictions investment</div></div>
+    <div class="kpi"><div class="kpi-label">2026 Adj. EPS (consensus)</div><div class="kpi-val">~$0.60</div><div class="kpi-sub">+95% growth — margin expansion story</div></div>
+  </div>
+
+  <div class="section-head">Strengths &amp; risks</div>
+  <div class="analysis-grid">
+    <div class="strength-box">
+      <div class="box-title">Strengths</div>
+      <div class="box-item"><span class="box-dot">+</span><span>US market leader in legal sports betting — structural moat, not easily displaced</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>ARPMUP grew 43% — monetising existing users faster than user growth needed</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>EBITDA tripled in one year — operating leverage confirmed and accelerating</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>Share buybacks (16M in FY25) signal management confidence in the business</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>Predictions product + new jurisdictions provide near-term TAM expansion</span></div>
+    </div>
+    <div class="risk-box">
+      <div class="box-title">Risks</div>
+      <div class="box-item"><span class="box-dot">−</span><span>MUPs flat for 2 quarters — user growth stalling is a long-term concern</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Revenue growth decelerates sharply to ~11% in 2026 — market was unhappy</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Predictions product could cannibalise existing sportsbook handle (mgmt denies)</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>GAAP EPS missed badly on stock compensation — dilution remains elevated</span></div>
+    </div>
+  </div>
+
+  <div class="verdict-strip">
+    <div class="verdict-label">Wheel verdict</div>
+    <div class="verdict-text">DraftKings crossed the profitability line in 2025 — the first GAAP-profitable year in company history. For the wheel, that means being assigned is now genuinely acceptable: you're holding the dominant US sports betting platform with real earnings. The flat MUP growth and deceleration to 11% revenue growth are worth watching, but they don't change the near-term wheel mechanics. The IV is structurally elevated by sports-calendar catalysts year-round, making this a consistent premium generator.</div>
+  </div>
+</div>
+
+<!-- ============================================================ MU -->
+<div class="stock-panel" id="panel-mu">
+  <div class="panel-head">
+    <div>
+      <div class="panel-ticker" style="color:#1b4f8a">MU</div>
+      <div class="panel-company">Micron Technology, Inc.</div>
+      <span class="panel-sector">Memory Semiconductors (DRAM / NAND / HBM)</span>
+    </div>
+    <div class="grade-badge" style="border-color:#1b4f8a">
+      <div class="grade-letter" style="color:#1b4f8a">A+</div>
+      <div class="grade-label">Fundamentals</div>
+    </div>
+  </div>
+
+  <div class="alert-box alert-ok"><span class="alert-icon">★</span>Best fundamentals of the five by a wide margin. Q2 FY2026 was one of the largest earnings beats in US semiconductor history. Next earnings: July 1, 2026 — 10 weeks of clean runway.</div>
+
+  <div class="section-head">Q2 FY2026 — Most recent quarter (reported March 18, 2026)</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Revenue</div><div class="kpi-val up">$23.86B</div><div class="kpi-sub">+196% YoY, +75% vs prior quarter — obliterated $18.7B guide</div></div>
+    <div class="kpi"><div class="kpi-label">Gross Margin</div><div class="kpi-val up">74.4%</div><div class="kpi-sub">Was 36.8% a year ago — nearly doubled</div></div>
+    <div class="kpi"><div class="kpi-label">Operating Margin</div><div class="kpi-val up">67.6%</div><div class="kpi-sub">Operating income: $16.14B</div></div>
+    <div class="kpi"><div class="kpi-label">Non-GAAP EPS</div><div class="kpi-val up">$12.20</div><div class="kpi-sub">Beat $9.21 consensus by 32%; +682% YoY</div></div>
+    <div class="kpi"><div class="kpi-label">Operating Cash Flow</div><div class="kpi-val up">$11.9B</div><div class="kpi-sub">Record; was $3.94B a year ago</div></div>
+    <div class="kpi"><div class="kpi-label">Free Cash Flow</div><div class="kpi-val up">$6.9B</div><div class="kpi-sub">Quarterly record; CapEx was $5.0B</div></div>
+  </div>
+
+  <div class="section-head">Q3 FY2026 guidance — already extraordinary</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Revenue Guide</div><div class="kpi-val up">$33.5B</div><div class="kpi-sub">±$750M — larger than any full year in Micron history prior to FY2024</div></div>
+    <div class="kpi"><div class="kpi-label">Gross Margin Guide</div><div class="kpi-val up">~81%</div><div class="kpi-sub">Up from 74.4% — extraordinary for any industry</div></div>
+    <div class="kpi"><div class="kpi-label">Non-GAAP EPS Guide</div><div class="kpi-val up">$19.15</div><div class="kpi-sub">±$0.40; up from $12.20 last quarter</div></div>
+  </div>
+
+  <div class="section-head">Revenue acceleration (quarterly)</div>
+  <div class="bar-row"><span class="bar-label">Q2 FY2025 (year ago)</span><div class="bar-track"><div class="bar-fill" style="width:8%;background:#1b4f8a"></div></div><span class="bar-val" style="color:#1b4f8a">$8.05B</span></div>
+  <div class="bar-row"><span class="bar-label">Q1 FY2026</span><div class="bar-track"><div class="bar-fill" style="width:14%;background:#1b4f8a"></div></div><span class="bar-val" style="color:#1b4f8a">$13.64B</span></div>
+  <div class="bar-row"><span class="bar-label">Q2 FY2026 (actual)</span><div class="bar-track"><div class="bar-fill" style="width:24%;background:#1b4f8a"></div></div><span class="bar-val" style="color:#1b4f8a">$23.86B</span></div>
+  <div class="bar-row"><span class="bar-label">Q3 FY2026 (guided)</span><div class="bar-track"><div class="bar-fill" style="width:34%;background:#7baed4"></div></div><span class="bar-val" style="color:#7baed4">$33.5B</span></div>
+
+  <div class="section-head">Why HBM makes this different from prior cycles</div>
+  <div class="kpi-grid kpi-grid-2">
+    <div class="kpi"><div class="kpi-label">DRAM Revenue Q2 FY26</div><div class="kpi-val up">$18.8B</div><div class="kpi-sub">79% of total; +207% YoY — HBM driving</div></div>
+    <div class="kpi"><div class="kpi-label">HBM demand context</div><div class="kpi-val">Only 3 suppliers</div><div class="kpi-sub">Micron, Samsung, SK Hynix — structural oligopoly</div></div>
+    <div class="kpi"><div class="kpi-label">Dividend increase</div><div class="kpi-val up">+30%</div><div class="kpi-sub">Board approved — reflects confidence in sustained strength</div></div>
+    <div class="kpi"><div class="kpi-label">FY26 CapEx planned</div><div class="kpi-val">$25B+</div><div class="kpi-sub">Expanded from $20B — investing in the cycle</div></div>
+  </div>
+
+  <div class="section-head">Strengths &amp; risks</div>
+  <div class="analysis-grid">
+    <div class="strength-box">
+      <div class="box-title">Strengths</div>
+      <div class="box-item"><span class="box-dot">+</span><span>HBM demand is structural not cyclical — AI GPU memory requirements grow every generation</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>Gross margin almost tripled in 12 months — from 36.8% to 74.4% — exceptional execution</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>30% dividend increase + $6.9B quarterly FCF — shareholder returns building meaningfully</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>Q3 guide of $33.5B revenue would be a single-quarter record larger than any prior full year</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>FY2026 analyst consensus at ~$109B — AI supercycle moving faster than anyone modelled</span></div>
+    </div>
+    <div class="risk-box">
+      <div class="box-title">Risks</div>
+      <div class="box-item"><span class="box-dot">−</span><span>Memory is cyclical — peak margins have historically compressed rapidly in downturns</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>$25B+ CapEx commitment — capital intensive with execution risk if cycle turns</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>China export restrictions remain a policy overhang; ~10% of revenue at risk</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Samsung ramping HBM aggressively — competition will intensify in 2H 2026</span></div>
+    </div>
+  </div>
+
+  <div class="verdict-strip">
+    <div class="verdict-label">Wheel verdict</div>
+    <div class="verdict-text">The strongest fundamental story of the five by a wide margin. Revenue nearly tripling in a single quarter — from $8B to $23.9B year-over-year — is almost unheard of at this scale. Being assigned MU at $90–95 means buying into the AI memory supercycle at a compressed price with 10 weeks of clean wheel runway before the next earnings event. Of all five stocks, MU is the one where long-term holders assigned at a modest strike have the most to gain.</div>
+  </div>
+</div>
+
+<!-- ============================================================ SOFI -->
+<div class="stock-panel" id="panel-sofi">
+  <div class="panel-head">
+    <div>
+      <div class="panel-ticker" style="color:#b8933a">SOFI</div>
+      <div class="panel-company">SoFi Technologies, Inc.</div>
+      <span class="panel-sector">Digital Banking &amp; Financial Services Platform</span>
+    </div>
+    <div class="grade-badge" style="border-color:#b8933a">
+      <div class="grade-letter" style="color:#b8933a">B</div>
+      <div class="grade-label">Fundamentals</div>
+    </div>
+  </div>
+
+  <div class="alert-box alert-warn"><span class="alert-icon">⚠</span>Earnings April 29, 2026 — days away. Do not open CSPs this week. Wait for the print to pass before entering the wheel.</div>
+
+  <div class="section-head">Q4 2025 — Most recent quarter (reported Jan 30, 2026)</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Net Revenue</div><div class="kpi-val up">$1.03B</div><div class="kpi-sub">+40% YoY — first $1B quarter in company history</div></div>
+    <div class="kpi"><div class="kpi-label">Adj. EBITDA</div><div class="kpi-val up">$318M</div><div class="kpi-sub">+60% YoY; 31% margin (was 25% year ago)</div></div>
+    <div class="kpi"><div class="kpi-label">Net Income</div><div class="kpi-val up">$174M</div><div class="kpi-sub">17% net margin</div></div>
+    <div class="kpi"><div class="kpi-label">Fee-Based Revenue</div><div class="kpi-val up">$443M</div><div class="kpi-sub">+53% YoY — 44% of total; capital-light shift</div></div>
+    <div class="kpi"><div class="kpi-label">Members</div><div class="kpi-val up">13.7M</div><div class="kpi-sub">+35% YoY; +1M in Q4 alone (record)</div></div>
+    <div class="kpi"><div class="kpi-label">Adjusted EPS</div><div class="kpi-val up">$0.13</div><div class="kpi-sub">Beat $0.12 estimate; was $0.05 year ago</div></div>
+  </div>
+
+  <div class="section-head">Full year 2025 performance</div>
+  <div class="kpi-grid kpi-grid-4">
+    <div class="kpi"><div class="kpi-label">FY2025 Revenue</div><div class="kpi-val up">$3.61B</div><div class="kpi-sub">+35% YoY</div></div>
+    <div class="kpi"><div class="kpi-label">FY2025 Adj. EBITDA</div><div class="kpi-val up">$1.05B</div><div class="kpi-sub">+58% — first $1B EBITDA year</div></div>
+    <div class="kpi"><div class="kpi-label">Financial Svcs Rev</div><div class="kpi-val up">+78% YoY</div><div class="kpi-sub">51% contribution margins</div></div>
+    <div class="kpi"><div class="kpi-label">Loan Charge-offs</div><div class="kpi-val up">2.80%</div><div class="kpi-sub">Down 50bps YoY; avg FICO 746</div></div>
+  </div>
+
+  <div class="section-head">FY2026 guidance &amp; medium-term outlook</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">2026 Revenue Guide</div><div class="kpi-val">$4.66B</div><div class="kpi-sub">+30% growth; Financial Services +40%+</div></div>
+    <div class="kpi"><div class="kpi-label">2026 Adj. EBITDA</div><div class="kpi-val">$1.6B</div><div class="kpi-sub">34% margin — expanding from 29%</div></div>
+    <div class="kpi"><div class="kpi-label">2026 Adj. Net Income</div><div class="kpi-val">$825M</div><div class="kpi-sub">18% margin; Adj. EPS: $0.60</div></div>
+    <div class="kpi"><div class="kpi-label">3-Year Revenue CAGR</div><div class="kpi-val up">≥30%</div><div class="kpi-sub">2025–2028 management commitment</div></div>
+    <div class="kpi"><div class="kpi-label">3-Year EPS CAGR</div><div class="kpi-val up">38–42%</div><div class="kpi-sub">Faster than revenue — margin expansion</div></div>
+    <div class="kpi"><div class="kpi-label">Members Guide 2026</div><div class="kpi-val up">+30% YoY</div><div class="kpi-sub">~17.8M members targeted</div></div>
+  </div>
+
+  <div class="section-head">Strengths &amp; risks</div>
+  <div class="analysis-grid">
+    <div class="strength-box">
+      <div class="box-title">Strengths</div>
+      <div class="box-item"><span class="box-dot">+</span><span>One-stop shop with 40% cross-buy rate — members deeply embedded in ecosystem</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>Fee revenue now 44% of total — lower interest-rate sensitivity than traditional banks</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>National bank charter gives SoFi lower cost of capital vs fintech peers without charter</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>1 million new members in a single quarter — growth compounding at scale</span></div>
+    </div>
+    <div class="risk-box">
+      <div class="box-title">Risks</div>
+      <div class="box-item"><span class="box-dot">−</span><span>Muddy Waters 2026 short report attacked profitability quality — overhang remains</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Stock down ~40% from ATH despite strong numbers — sentiment disconnect</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Tech Platform accounts declined 23% YoY in Q4 due to client transition</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Rate sensitivity — if Fed cuts, net interest income compresses</span></div>
+    </div>
+  </div>
+
+  <div class="verdict-strip">
+    <div class="verdict-label">Wheel verdict</div>
+    <div class="verdict-text">SoFi's numbers are genuinely strong — $1B quarterly revenue, 31% EBITDA margin, 13.7M members growing 35%, and a credible path to $4.66B in 2026. The fundamental-to-stock-price disconnect creates the elevated IV that makes premiums attractive. Being assigned at $15–17 is a legitimate long entry if you believe in the business, which the financials suggest you should. Wait for the April 29 earnings to clear before entering.</div>
+  </div>
+</div>
+
+<!-- ============================================================ HOOD -->
+<div class="stock-panel" id="panel-hood">
+  <div class="panel-head">
+    <div>
+      <div class="panel-ticker" style="color:#1a6b45">HOOD</div>
+      <div class="panel-company">Robinhood Markets, Inc.</div>
+      <span class="panel-sector">Retail Brokerage, Crypto &amp; Financial SuperApp</span>
+    </div>
+    <div class="grade-badge" style="border-color:#1a6b45">
+      <div class="grade-letter" style="color:#1a6b45">A−</div>
+      <div class="grade-label">Fundamentals</div>
+    </div>
+  </div>
+
+  <div class="alert-box alert-warn"><span class="alert-icon">⚠</span>Earnings April 28, 2026 — imminent. Market pricing ±9% move. Do NOT open new positions this week. Enter after the print clears.</div>
+
+  <div class="section-head">Q4 2025 — Most recent quarter (reported Feb 10, 2026)</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Revenue</div><div class="kpi-val up">$1.28B</div><div class="kpi-sub">+27% YoY — record Q4</div></div>
+    <div class="kpi"><div class="kpi-label">Net Income</div><div class="kpi-val up">$605M</div><div class="kpi-sub">Solidly profitable; 47% net margin</div></div>
+    <div class="kpi"><div class="kpi-label">Diluted EPS</div><div class="kpi-val up">$0.66</div><div class="kpi-sub">Beat $0.63 consensus</div></div>
+    <div class="kpi"><div class="kpi-label">Net Interest Revenue</div><div class="kpi-val up">$411M</div><div class="kpi-sub">+39% YoY — margin balances growing</div></div>
+    <div class="kpi"><div class="kpi-label">Gold Subscribers</div><div class="kpi-val up">4.2M</div><div class="kpi-sub">+60% YoY — recurring, high-margin</div></div>
+    <div class="kpi"><div class="kpi-label">Platform Assets</div><div class="kpi-val up">$324B</div><div class="kpi-sub">+68% YoY — customer trust compounding</div></div>
+  </div>
+
+  <div class="section-head">Full year 2025 — record across every metric</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Annual Revenue</div><div class="kpi-val up">$4.5B</div><div class="kpi-sub">+52% — 2nd straight year of 50%+ growth</div></div>
+    <div class="kpi"><div class="kpi-label">Full Year Net Income</div><div class="kpi-val up">$1.9B</div><div class="kpi-sub">Substantially profitable</div></div>
+    <div class="kpi"><div class="kpi-label">Adj. EBITDA</div><div class="kpi-val up">$2.5B</div><div class="kpi-sub">+76% YoY; <strong>56% margin</strong> — best of the 5</div></div>
+    <div class="kpi"><div class="kpi-label">Incr. EBITDA Margin</div><div class="kpi-val up">&gt;70%</div><div class="kpi-sub">3rd consecutive year — operating leverage</div></div>
+    <div class="kpi"><div class="kpi-label">Diluted EPS</div><div class="kpi-val up">$2.05</div><div class="kpi-sub">Record; $653M shares bought back</div></div>
+    <div class="kpi"><div class="kpi-label">Net Deposits</div><div class="kpi-val up">$68.1B</div><div class="kpi-sub">+35%; 8 consecutive quarters &gt;$10B</div></div>
+  </div>
+
+  <div class="section-head">Net deposits trajectory — stickiness indicator</div>
+  <div class="bar-row"><span class="bar-label">2022 Net Deposits</span><div class="bar-track"><div class="bar-fill" style="width:12%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">~$10B</span></div>
+  <div class="bar-row"><span class="bar-label">2023 Net Deposits</span><div class="bar-track"><div class="bar-fill" style="width:22%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">~$22B</span></div>
+  <div class="bar-row"><span class="bar-label">2024 Net Deposits</span><div class="bar-track"><div class="bar-fill" style="width:40%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">$50B</span></div>
+  <div class="bar-row"><span class="bar-label">2025 Net Deposits</span><div class="bar-track"><div class="bar-fill" style="width:55%;background:#1a6b45"></div></div><span class="bar-val" style="color:#1a6b45">$68.1B</span></div>
+
+  <div class="section-head">The volatility hedge thesis</div>
+  <div class="kpi-grid kpi-grid-2">
+    <div class="kpi"><div class="kpi-label">Revenue model vs volatility</div><div class="kpi-val" style="font-size:14px">Positive correlation</div><div class="kpi-sub">Higher market vol = more trading = more revenue. HOOD earns MORE when markets are turbulent — opposite of most stocks.</div></div>
+    <div class="kpi"><div class="kpi-label">11 businesses &gt;$100M ARR</div><div class="kpi-val up">11</div><div class="kpi-sub">Prediction markets ($300M+ run rate), Gold Card, Banking, Futures — diversifying beyond core trading</div></div>
+  </div>
+
+  <div class="section-head">Strengths &amp; risks</div>
+  <div class="analysis-grid">
+    <div class="strength-box">
+      <div class="box-title">Strengths</div>
+      <div class="box-item"><span class="box-dot">+</span><span>56% adj. EBITDA margin — best of all five stocks; exceptional for any financial co.</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>$324B platform assets — customers depositing more year after year signals deep trust</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>Gold subs +60% — recurring, high-margin revenue stream growing fast</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>Revenue thrives in volatile markets — natural hedge to premium sellers' downside</span></div>
+    </div>
+    <div class="risk-box">
+      <div class="box-title">Risks</div>
+      <div class="box-item"><span class="box-dot">−</span><span>Crypto revenue down 38% QoQ in Q4 — highly volatile component that can swing wildly</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>PFOF (payment for order flow) under regulatory scrutiny — existential if banned</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>No formal 2026 revenue guidance given — lack of visibility frustrates investors</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Q1 2026 EPS consensus at $0.40 vs $0.66 in Q4 — meaningful seasonal deceleration</span></div>
+    </div>
+  </div>
+
+  <div class="verdict-strip">
+    <div class="verdict-label">Wheel verdict</div>
+    <div class="verdict-text">HOOD has the best margin profile of all five with 56% adjusted EBITDA and $1.9B in FY25 net income. The unique feature is that the same market volatility that inflates HOOD's options premium also boosts its actual earnings — a rare natural hedge. Post-April 28 earnings, if the stock doesn't gap down aggressively, HOOD becomes one of the most attractive wheel setups available at the $70–80 strike range.</div>
+  </div>
+</div>
+
+<!-- ============================================================ SNOW -->
+<div class="stock-panel" id="panel-snow">
+  <div class="panel-head">
+    <div>
+      <div class="panel-ticker" style="color:#8a5e0a">SNOW</div>
+      <div class="panel-company">Snowflake Inc.</div>
+      <span class="panel-sector">AI Data Cloud &amp; Enterprise Analytics</span>
+    </div>
+    <div class="grade-badge" style="border-color:#8a5e0a">
+      <div class="grade-letter" style="color:#8a5e0a">B−</div>
+      <div class="grade-label">Fundamentals</div>
+    </div>
+  </div>
+
+  <div class="alert-box alert-warn"><span class="alert-icon">⚠</span>Earnings ~May 20–27, 2026. IV rising pre-earnings. Avoid new CSPs — SNOW's earnings reactions are historically ±15–20%. Enter the wheel after the print.</div>
+
+  <div class="section-head">Q4 FY2026 — Most recent quarter (reported Feb 25, 2026)</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Product Revenue</div><div class="kpi-val up">$1.23B</div><div class="kpi-sub">+30% YoY — primary revenue metric</div></div>
+    <div class="kpi"><div class="kpi-label">Total Revenue</div><div class="kpi-val up">$1.28B</div><div class="kpi-sub">+30% YoY; beat consensus</div></div>
+    <div class="kpi"><div class="kpi-label">Net Rev Retention</div><div class="kpi-val up">125%</div><div class="kpi-sub">Existing customers expanding spend significantly</div></div>
+    <div class="kpi"><div class="kpi-label">RPO</div><div class="kpi-val up">$9.77B</div><div class="kpi-sub">+42% YoY — 2nd consecutive quarter of acceleration</div></div>
+    <div class="kpi"><div class="kpi-label">Non-GAAP Op. Margin</div><div class="kpi-val warn">10.5%</div><div class="kpi-sub">Up 400bps YoY — improving slowly</div></div>
+    <div class="kpi"><div class="kpi-label">Adj. FCF Margin Q4</div><div class="kpi-val up">61%</div><div class="kpi-sub">$782M in Q4 — excellent cash generation</div></div>
+  </div>
+
+  <div class="section-head">FY2026 full year</div>
+  <div class="kpi-grid kpi-grid-4">
+    <div class="kpi"><div class="kpi-label">FY2026 Revenue</div><div class="kpi-val up">$4.68B</div><div class="kpi-sub">+29% YoY</div></div>
+    <div class="kpi"><div class="kpi-label">AI Capabilities</div><div class="kpi-val up">430+</div><div class="kpi-sub">New AI features deployed in FY2026</div></div>
+    <div class="kpi"><div class="kpi-label">$1M+ Customers</div><div class="kpi-val up">733</div><div class="kpi-sub">Deep enterprise entrenchment</div></div>
+    <div class="kpi"><div class="kpi-label">Largest contract</div><div class="kpi-val">$400M+</div><div class="kpi-sub">Largest single deal in company history</div></div>
+  </div>
+
+  <div class="section-head">FY2027 guidance</div>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Product Revenue Guide</div><div class="kpi-val">$5.66B</div><div class="kpi-sub">+27% YoY — growth decelerating modestly</div></div>
+    <div class="kpi"><div class="kpi-label">Non-GAAP Op. Margin</div><div class="kpi-val warn">12.5%</div><div class="kpi-sub">Improving but still thin</div></div>
+    <div class="kpi"><div class="kpi-label">Adj. FCF Margin</div><div class="kpi-val">~23%</div><div class="kpi-sub">Includes Observe acquisition drag (~150bps)</div></div>
+    <div class="kpi"><div class="kpi-label">SBC as % Revenue</div><div class="kpi-val warn">27% (target)</div><div class="kpi-sub">Down from 34% FY26, 41% FY25 — improving but still very high</div></div>
+  </div>
+
+  <div class="section-head">The dilution problem explained</div>
+  <div class="kpi-grid kpi-grid-2">
+    <div class="kpi"><div class="kpi-label">SBC FY2025</div><div class="kpi-val down">41% of rev</div><div class="kpi-sub">For every $1 of product revenue, $0.41 went to employee stock comp — shareholders diluted heavily</div></div>
+    <div class="kpi"><div class="kpi-label">GAAP profitable?</div><div class="kpi-val down">No</div><div class="kpi-sub">Non-GAAP operating margin is 10.5% but GAAP losses persist because SBC is excluded from non-GAAP math</div></div>
+  </div>
+
+  <div class="section-head">Strengths &amp; risks</div>
+  <div class="analysis-grid">
+    <div class="strength-box">
+      <div class="box-title">Strengths</div>
+      <div class="box-item"><span class="box-dot">+</span><span>125% net revenue retention — best NRR of any enterprise SaaS company; customers expand use every year</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>$9.77B RPO (+42%) — roughly 2+ years of future revenue already contracted</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>AI workloads creating incremental consumption layer on top of existing data platform</span></div>
+      <div class="box-item"><span class="box-dot">+</span><span>733 customers at $1M+ annual spend — enterprise moat is deep and widening</span></div>
+    </div>
+    <div class="risk-box">
+      <div class="box-title">Risks</div>
+      <div class="box-item"><span class="box-dot">−</span><span>Still GAAP unprofitable — SBC at 34% of revenue means heavy dilution continues</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Revenue growth decelerating — 30% in FY26, guiding 27% in FY27</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Observe acquisition ($600M cash + stock) adds integration risk and FCF drag</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Highest capital/contract of the 5 (~$13K per CSP) — inefficient use of collateral</span></div>
+      <div class="box-item"><span class="box-dot">−</span><span>Consumption model makes revenue less predictable than subscription SaaS</span></div>
+    </div>
+  </div>
+
+  <div class="verdict-strip">
+    <div class="verdict-label">Wheel verdict</div>
+    <div class="verdict-text">SNOW has genuine enterprise moats — 125% NRR and $9.77B in contracted future revenue are exceptional metrics. But the GAAP losses, 34% SBC dilution, and $13,000 collateral per CSP contract make it the least attractive wheel candidate of the five. Best treated as a covered call target after earnings if you happen to hold shares from a prior assignment at a favourable cost basis — not a stock to actively seek assignment on through put selling.</div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <span>Wheel Strategy Research — For educational purposes only. Not financial advice.</span>
+  <span id="footerDate"></span>
+</div>
+
+</div><!-- /page -->
+
+<script>
+function showPanel(id) {
+  document.querySelectorAll('.stock-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.snav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  const order = ['overview','dkng','mu','sofi','hood','snow'];
+  document.querySelectorAll('.snav-btn')[order.indexOf(id)].classList.add('active');
+}
+
+// Set dates
+const now = new Date();
+const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+const dateStr = now.toLocaleDateString('en-US', opts);
+document.getElementById('todayDate').textContent = dateStr;
+document.getElementById('footerDate').textContent = dateStr;
+</script>
+</body>
+</html>
